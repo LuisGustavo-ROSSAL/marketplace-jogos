@@ -29,9 +29,9 @@ Future<Uint8List?> selecionarFoto(BuildContext context) async {
             ],
           );
     if (arquivo == null) return null;
-    if (await arquivo.length() > 10 * 1024 * 1024) {
+    if (await arquivo.length() > 7 * 1024 * 1024) {
       if (context.mounted) {
-        showAviso(context, 'Selecione uma foto de até 10 MB.');
+        showAviso(context, 'Selecione uma foto de até 7 MB.');
       }
       return null;
     }

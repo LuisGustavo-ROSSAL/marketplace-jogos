@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import '../modelos.dart';
+import '../api.dart';
 import 'visual.dart';
+
+typedef EnviarCredenciais =
+    Future<void> Function(String nome, String email, String senha);
 
 class Autenticacao extends StatefulWidget {
   const Autenticacao({
@@ -10,7 +13,7 @@ class Autenticacao extends StatefulWidget {
     required this.onSwitch,
   });
   final bool cadastro;
-  final ValueChanged<Conta> onEnter;
+  final EnviarCredenciais onEnter;
   final VoidCallback onSwitch;
 
   @override
@@ -20,23 +23,50 @@ class Autenticacao extends StatefulWidget {
 class _AutenticacaoState extends State<Autenticacao> {
   final nome = TextEditingController();
   final email = TextEditingController();
+  final senha = TextEditingController();
+  bool enviando = false;
+  String? erro;
 
   @override
   void dispose() {
     nome.dispose();
     email.dispose();
+    senha.dispose();
     super.dispose();
   }
 
-  void enter() {
-    final label = nome.text.trim();
-    final address = email.text.trim();
-    widget.onEnter(
-      Conta(
-        label.isEmpty ? 'Luis Gustavo' : label,
-        address.isEmpty ? 'usuario@email.com' : address,
-      ),
-    );
+  Future<void> enter() async {
+    if (enviando) return;
+    final nomeDigitado = nome.text.trim();
+    final emailDigitado = email.text.trim();
+    final senhaDigitada = senha.text;
+    if (!emailDigitado.contains('@') ||
+        senhaDigitada.isEmpty ||
+        (widget.cadastro &&
+            (nomeDigitado.length < 3 || senhaDigitada.length < 6))) {
+      setState(
+        () => erro = 'Confira o e-mail, a senha e os campos obrigatórios.',
+      );
+      return;
+    }
+
+    setState(() {
+      enviando = true;
+      erro = null;
+    });
+    try {
+      await widget.onEnter(nomeDigitado, emailDigitado, senhaDigitada);
+    } catch (falha) {
+      if (mounted) {
+        setState(
+          () => erro = falha is ErroApi
+              ? falha.mensagem
+              : 'Não foi possível iniciar a sessão.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => enviando = false);
+    }
   }
 
   @override
@@ -97,23 +127,29 @@ class _AutenticacaoState extends State<Autenticacao> {
             const SizedBox(height: 15),
             LabeledField(
               'Senha',
-              hint: 'Mínimo de 6 caracteres',
+              hint: widget.cadastro ? 'Mínimo de 6 caracteres' : 'Sua senha',
               round: true,
               secret: true,
+              controller: senha,
               onSubmitted: (_) => enter(),
             ),
+            if (erro case final mensagem?) Text(mensagem),
             const SizedBox(height: 22),
             Center(
               child: action(
-                widget.cadastro ? 'Criar conta  →' : 'Entrar  →',
-                enter,
+                enviando
+                    ? 'Enviando…'
+                    : widget.cadastro
+                    ? 'Criar conta  →'
+                    : 'Entrar  →',
+                enviando ? null : enter,
                 auth: true,
               ),
             ),
             const SizedBox(height: 6),
             Center(
               child: TextButton(
-                onPressed: widget.onSwitch,
+                onPressed: enviando ? null : widget.onSwitch,
                 child: Text(
                   widget.cadastro
                       ? 'Já tenho uma conta'

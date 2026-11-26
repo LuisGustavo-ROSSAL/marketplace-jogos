@@ -107,18 +107,13 @@ class BarraInferior extends StatelessWidget {
                             radius: 10,
                             backgroundColor: Colors.white,
                             foregroundColor: deep,
-                            backgroundImage: conta?.foto == null
-                                ? null
-                                : MemoryImage(conta!.foto!),
-                            child: conta?.foto == null
-                                ? Text(
-                                    conta?.inicial ?? 'U',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  )
-                                : null,
+                            child: Text(
+                              conta?.inicial ?? 'U',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 5),
                           Expanded(

@@ -3,13 +3,15 @@
 
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../api.dart';
 import '../modelos.dart';
 import '../widgets/seletor_foto.dart';
 import '../widgets/visual.dart';
 
 class CriarAnuncioPage extends StatefulWidget {
-  const CriarAnuncioPage({super.key, required this.onPublish});
-  final ValueChanged<Anuncio> onPublish;
+  const CriarAnuncioPage({super.key, required this.onPublish, this.rascunho});
+  final Future<void> Function(RascunhoAnuncio) onPublish;
+  final RascunhoAnuncio? rascunho;
 
   @override
   State<CriarAnuncioPage> createState() => _CriarAnuncioPageState();
@@ -17,12 +19,16 @@ class CriarAnuncioPage extends StatefulWidget {
 
 class _CriarAnuncioPageState extends State<CriarAnuncioPage> {
   final form = GlobalKey<FormState>();
-  final nome = TextEditingController();
-  final preco = TextEditingController();
-  final ano = TextEditingController();
-  final descricao = TextEditingController();
-  String condicao = 'Muito bom';
-  Uint8List? foto;
+  late final nome = TextEditingController(text: widget.rascunho?.nome);
+  late final preco = TextEditingController(text: widget.rascunho?.preco);
+  late final ano = TextEditingController(text: widget.rascunho?.ano);
+  late final descricao = TextEditingController(
+    text: widget.rascunho?.descricao,
+  );
+  late String condicao = widget.rascunho?.condicao ?? 'Muito bom';
+  late Uint8List? foto = widget.rascunho?.foto;
+  bool enviando = false;
+  String? erro;
 
   @override
   void dispose() {
@@ -32,19 +38,34 @@ class _CriarAnuncioPageState extends State<CriarAnuncioPage> {
     super.dispose();
   }
 
-  void publish() {
-    if (!form.currentState!.validate()) return;
-    widget.onPublish(
-      Anuncio(
-        nome.text.trim(),
-        preco.text.trim(),
-        '🎮',
-        condicao: condicao,
-        ano: ano.text.trim(),
-        descricao: descricao.text.trim(),
-        foto: foto,
-      ),
-    );
+  Future<void> publish() async {
+    if (enviando || !form.currentState!.validate()) return;
+    setState(() {
+      enviando = true;
+      erro = null;
+    });
+    try {
+      await widget.onPublish(
+        RascunhoAnuncio(
+          nome: nome.text.trim(),
+          preco: preco.text.trim(),
+          condicao: condicao,
+          ano: ano.text.trim(),
+          descricao: descricao.text.trim(),
+          foto: foto,
+        ),
+      );
+    } catch (falha) {
+      if (mounted) {
+        setState(
+          () => erro = falha is ErroApi
+              ? falha.mensagem
+              : 'Não foi possível publicar o anúncio.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => enviando = false);
+    }
   }
 
   @override
@@ -113,7 +134,7 @@ class _CriarAnuncioPageState extends State<CriarAnuncioPage> {
                               ),
                               const SizedBox(height: 7),
                               DropdownButtonFormField<String>(
-                                value: condicao,
+                                initialValue: condicao,
                                 isExpanded: true,
                                 dropdownColor: Colors.white,
                                 style: const TextStyle(
@@ -189,7 +210,11 @@ class _CriarAnuncioPageState extends State<CriarAnuncioPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    action('Publicar anúncio  →', publish),
+                    if (erro case final mensagem?) Text(mensagem),
+                    action(
+                      enviando ? 'Publicando…' : 'Publicar anúncio  →',
+                      enviando ? null : publish,
+                    ),
                   ],
                 ),
               );

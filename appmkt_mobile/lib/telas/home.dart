@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../modelos.dart';
+import '../widgets/imagem_anuncio.dart';
 import '../widgets/visual.dart';
 
 class HomePage extends StatelessWidget {
@@ -8,12 +9,19 @@ class HomePage extends StatelessWidget {
     required this.anuncios,
     required this.favoritos,
     required this.onFavorite,
+    required this.onOpen,
+    required this.carregando,
+    required this.erro,
+    required this.onRetry,
     this.titulo = 'Achados para sua coleção',
     this.showHero = true,
   });
   final List<Anuncio> anuncios;
-  final Set<Anuncio> favoritos;
+  final Set<int> favoritos;
+  final bool carregando, erro;
+  final VoidCallback onRetry;
   final ValueChanged<Anuncio> onFavorite;
+  final ValueChanged<Anuncio> onOpen;
   final String titulo;
   final bool showHero;
 
@@ -60,30 +68,42 @@ class HomePage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            if (anuncios.isEmpty) const Text('Nenhum anúncio encontrado.'),
-            LayoutBuilder(
-              builder: (context, box) {
-                final columns = box.maxWidth >= 950
-                    ? 4
-                    : (box.maxWidth >= 430 ? 2 : 1);
-                final itemWidth = (box.maxWidth - (columns - 1) * 18) / columns;
-                return Wrap(
-                  spacing: 18,
-                  runSpacing: 18,
-                  children: [
-                    for (final anuncio in anuncios)
-                      SizedBox(
-                        width: itemWidth,
-                        child: _CatalogCard(
-                          anuncio: anuncio,
-                          favorite: favoritos.contains(anuncio),
-                          onFavorite: () => onFavorite(anuncio),
+            if (carregando)
+              const Center(child: CircularProgressIndicator())
+            else if (erro) ...[
+              const Text('Não foi possível carregar os anúncios.'),
+              TextButton(
+                onPressed: onRetry,
+                child: const Text('Tentar novamente'),
+              ),
+            ] else if (anuncios.isEmpty)
+              const Text('Nenhum anúncio encontrado.')
+            else
+              LayoutBuilder(
+                builder: (context, box) {
+                  final columns = box.maxWidth >= 950
+                      ? 4
+                      : (box.maxWidth >= 430 ? 2 : 1);
+                  final itemWidth =
+                      (box.maxWidth - (columns - 1) * 18) / columns;
+                  return Wrap(
+                    spacing: 18,
+                    runSpacing: 18,
+                    children: [
+                      for (final anuncio in anuncios)
+                        SizedBox(
+                          width: itemWidth,
+                          child: _CatalogCard(
+                            anuncio: anuncio,
+                            favorite: favoritos.contains(anuncio.id),
+                            onFavorite: () => onFavorite(anuncio),
+                            onOpen: () => onOpen(anuncio),
+                          ),
                         ),
-                      ),
-                  ],
-                );
-              },
-            ),
+                    ],
+                  );
+                },
+              ),
           ],
         ),
       ),
@@ -245,10 +265,12 @@ class _CatalogCard extends StatelessWidget {
     required this.anuncio,
     required this.favorite,
     required this.onFavorite,
+    required this.onOpen,
   });
   final Anuncio anuncio;
   final bool favorite;
   final VoidCallback onFavorite;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -256,26 +278,7 @@ class _CatalogCard extends StatelessWidget {
     color: Colors.white,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
-      onTap: () => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(anuncio.nome),
-          content: Text(
-            [
-              'R\$ ${anuncio.preco}',
-              if (anuncio.condicao.isNotEmpty) anuncio.condicao,
-              if (anuncio.ano.isNotEmpty) anuncio.ano,
-              if (anuncio.descricao.isNotEmpty) anuncio.descricao,
-            ].join('\n'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Fechar'),
-            ),
-          ],
-        ),
-      ),
+      onTap: onOpen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -289,14 +292,7 @@ class _CatalogCard extends StatelessWidget {
                   colors: [Colors.white, Color(0xfff7f6f3), Color(0xffd5e7ef)],
                 ),
               ),
-              child: anuncio.foto == null
-                  ? Center(
-                      child: Text(
-                        anuncio.icone,
-                        style: const TextStyle(fontSize: 72),
-                      ),
-                    )
-                  : Image.memory(anuncio.foto!, fit: BoxFit.cover),
+              child: ImagemAnuncio(url: anuncio.imagemUrl),
             ),
           ),
           const Divider(height: 2, thickness: 2, color: deep),
@@ -339,7 +335,7 @@ class _CatalogCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'R\$ ${anuncio.preco}',
+                        anuncio.precoFormatado,
                         style: const TextStyle(
                           color: deep,
                           fontSize: 20,

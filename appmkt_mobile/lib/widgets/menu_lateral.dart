@@ -67,12 +67,7 @@ class MenuLateral extends StatelessWidget {
                   leading: CircleAvatar(
                     backgroundColor: deep,
                     foregroundColor: Colors.white,
-                    backgroundImage: conta?.foto == null
-                        ? null
-                        : MemoryImage(conta!.foto!),
-                    child: conta?.foto == null
-                        ? Text(conta?.inicial ?? 'U')
-                        : null,
+                    child: Text(conta?.inicial ?? 'U'),
                   ),
                   title: Text(
                     conta == null

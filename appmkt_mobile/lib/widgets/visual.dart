@@ -140,7 +140,7 @@ InputDecoration fieldStyle({String? hint, bool round = false}) =>
       ),
     );
 
-Widget action(String label, VoidCallback onPressed, {bool auth = false}) =>
+Widget action(String label, VoidCallback? onPressed, {bool auth = false}) =>
     FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(

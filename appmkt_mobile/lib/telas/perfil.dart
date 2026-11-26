@@ -1,7 +1,6 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../modelos.dart';
-import '../widgets/seletor_foto.dart';
+import '../api.dart';
 import '../widgets/visual.dart';
 
 class PerfilPage extends StatefulWidget {
@@ -13,8 +12,8 @@ class PerfilPage extends StatefulWidget {
     required this.onAnuncios,
   });
   final Conta conta;
-  final int totalAnuncios;
-  final ValueChanged<Conta> onSave;
+  final int? totalAnuncios;
+  final Future<void> Function(String nome, String email) onSave;
   final VoidCallback onAnuncios;
 
   @override
@@ -25,15 +24,40 @@ class _PerfilPageState extends State<PerfilPage> {
   final form = GlobalKey<FormState>();
   late final nome = TextEditingController(text: widget.conta.nome);
   late final email = TextEditingController(text: widget.conta.email);
-  late final telefone = TextEditingController(text: widget.conta.telefone);
-  late Uint8List? foto = widget.conta.foto;
+  bool salvando = false;
+  String? erro;
 
   @override
   void dispose() {
     nome.dispose();
     email.dispose();
-    telefone.dispose();
     super.dispose();
+  }
+
+  Future<void> salvar() async {
+    if (salvando || !form.currentState!.validate()) return;
+    setState(() {
+      salvando = true;
+      erro = null;
+    });
+    try {
+      await widget.onSave(nome.text.trim(), email.text.trim());
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Alterações salvas.')));
+      }
+    } catch (falha) {
+      if (mounted) {
+        setState(
+          () => erro = falha is ErroApi
+              ? falha.mensagem
+              : 'Não foi possível salvar o perfil.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => salvando = false);
+    }
   }
 
   @override
@@ -50,42 +74,14 @@ class _PerfilPageState extends State<PerfilPage> {
           LayoutBuilder(
             builder: (context, box) {
               final wide = box.maxWidth >= 820;
-              final avatar = Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircleAvatar(
-                    radius: 45,
-                    backgroundColor: muted,
-                    child: CircleAvatar(
-                      radius: 43,
-                      backgroundColor: const Color(0xff0c0e15),
-                      foregroundColor: Colors.white,
-                      backgroundImage: foto == null ? null : MemoryImage(foto!),
-                      child: foto == null
-                          ? Text(
-                              widget.conta.inicial,
-                              style: const TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextButton(
-                    onPressed: () async {
-                      final bytes = await selecionarFoto(context);
-                      if (mounted && bytes != null) {
-                        setState(() => foto = bytes);
-                      }
-                    },
-                    child: const Text(
-                      'Alterar foto',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
+              final avatar = CircleAvatar(
+                radius: 45,
+                backgroundColor: const Color(0xff0c0e15),
+                foregroundColor: Colors.white,
+                child: Text(
+                  widget.conta.inicial,
+                  style: const TextStyle(fontSize: 32),
+                ),
               );
               final fields = Form(
                 key: form,
@@ -106,19 +102,6 @@ class _PerfilPageState extends State<PerfilPage> {
                       validator: (value) => !value!.contains('@')
                           ? 'Informe um email válido.'
                           : null,
-                    ),
-                    const SizedBox(height: 12),
-                    LabeledField(
-                      'Telefone',
-                      controller: telefone,
-                      hint: '(00) 00000-0000',
-                      keyboard: TextInputType.phone,
-                    ),
-                    const SizedBox(height: 12),
-                    const LabeledField(
-                      'Membro desde',
-                      hint: 'Hoje',
-                      readOnly: true,
                     ),
                   ],
                 ),
@@ -156,48 +139,17 @@ class _PerfilPageState extends State<PerfilPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${widget.totalAnuncios} itens publicados',
+                    widget.totalAnuncios == null
+                        ? 'Ver anúncios publicados'
+                        : '${widget.totalAnuncios} itens publicados',
                     style: const TextStyle(color: muted),
                   ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Estrelas / avaliações',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    '★★★★★   4,8 como vendedor',
-                    style: TextStyle(color: muted),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Segurança',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () => showAviso(
-                      context,
-                      'A alteração de senha requer integração com o serviço de autenticação.',
-                    ),
-                    child: const Text('Alterar senha  →'),
-                  ),
                   const SizedBox(height: 16),
-                  action('Salvar alterações', () {
-                    if (!form.currentState!.validate()) return;
-                    widget.onSave(
-                      Conta(
-                        nome.text.trim(),
-                        email.text.trim(),
-                        telefone: telefone.text.trim(),
-                        foto: foto,
-                      ),
-                    );
-                    showAviso(context, 'Alterações salvas nesta sessão.');
-                  }),
+                  if (erro case final mensagem?) Text(mensagem),
+                  action(
+                    salvando ? 'Salvando…' : 'Salvar alterações',
+                    salvando ? null : salvar,
+                  ),
                 ],
               );
               return Container(
